@@ -21,5 +21,4 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 EXPOSE 8000
 
 # Run the application.
-# CMD ["uv", "run", "python", "server.py", "--host", "0.0.0.0", "--port", "8000"]  # 原始固定端口，云平台将无法覆盖
-CMD ["uv", "run", "python", "server.py", "--host", "0.0.0.0"]
+CMD ["uv", "run", "python", "server.py", "--host", "0.0.0.0", "--port", "8000"]

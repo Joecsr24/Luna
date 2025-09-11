@@ -75,4 +75,3 @@ function Slider({
 }
 
 export { Slider }
-

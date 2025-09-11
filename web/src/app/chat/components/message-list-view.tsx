@@ -745,4 +745,3 @@ function ToolsDisplay({ tools }: { tools: string[] }) {
     </div>
   );
 }
-

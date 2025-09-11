@@ -54,15 +54,13 @@ if __name__ == "__main__":
     parser.add_argument(
         "--host",
         type=str,
-        # default="localhost",  # 原始默认值，仅本地适用
-        default=os.getenv("HOST", "0.0.0.0"),
+        default="localhost",
         help="Host to bind the server to (default: localhost)",
     )
     parser.add_argument(
         "--port",
         type=int,
-        # default=8000,  # 原始默认端口
-        default=int(os.getenv("PORT", 8000)),
+        default=8000,
         help="Port to bind the server to (default: 8000)",
     )
     parser.add_argument(

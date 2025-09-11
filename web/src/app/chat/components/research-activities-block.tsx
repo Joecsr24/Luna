@@ -375,6 +375,7 @@ function WebSearchToolCall({ toolCall }: { toolCall: ToolCallRuntime }) {
             {imageResults.map((searchResult) => (
               <Fragment key={`image-result-frag-${searchResult.image_url}`}>
                 {/* 改为基于图片 URL 的稳定 key */}
+                {/*
                 <li key={`image-result-${searchResult.image_url}`} className="flex items-start gap-4">
                   <div className="min-w-0 flex-1">
                     <h4 className="text-sm font-medium text-blue-600 hover:underline">
@@ -396,6 +397,45 @@ function WebSearchToolCall({ toolCall }: { toolCall: ToolCallRuntime }) {
                 >
                   {searchResult.title ?? searchResult.image_description ?? new URL(searchResult.image_url).hostname}
                 </a>
+                */}
+                {/* 新实现：在文字说明基础上，直接展示图片缩略图，点击可在新窗口打开原图 */}
+                <li key={`image-card-${searchResult.image_url}`} className="w-40">
+                  <a
+                    href={searchResult.image_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="block"
+                    title={searchResult.title ?? searchResult.image_description ?? new URL(searchResult.image_url).hostname}
+                  >
+                    <Image
+                      className="h-40 w-40 overflow-hidden rounded-md bg-muted"
+                      imageClassName="object-cover"
+                      imageTransition
+                      src={searchResult.image_url}
+                      alt={
+                        searchResult.title ??
+                        searchResult.image_description ??
+                        new URL(searchResult.image_url).hostname
+                      }
+                      fallback={<div className="h-40 w-40 rounded-md bg-slate-200" />}
+                    />
+                  </a>
+                  <div className="mt-2">
+                    <h4 className="text-xs font-medium line-clamp-2">
+                      <a
+                        href={searchResult.image_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="hover:underline"
+                      >
+                        {searchResult.title ?? searchResult.image_description ?? new URL(searchResult.image_url).hostname}
+                      </a>
+                    </h4>
+                    <div className="mt-1 text-[10px] text-muted-foreground">
+                      {new URL(searchResult.image_url).hostname}
+                    </div>
+                  </div>
+                </li>
               </Fragment>
             ))}
           </ul>
