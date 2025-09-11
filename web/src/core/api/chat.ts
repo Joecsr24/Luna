@@ -44,7 +44,7 @@ export async function* chatStream(
   ) 
     return yield* chatReplayStream(userMessage, params, options);
   
-  try{
+  try {
     const stream = fetchStream(resolveServiceURL("chat/stream"), {
       body: JSON.stringify({
         messages: [{ role: "user", content: userMessage }],
@@ -54,13 +54,35 @@ export async function* chatStream(
     });
     
     for await (const event of stream) {
-      yield {
-        type: event.event,
-        data: JSON.parse(event.data),
-      } as ChatEvent;
+      try {
+        yield {
+          type: event.event,
+          data: JSON.parse(event.data),
+        } as ChatEvent;
+      } catch (parseError) {
+        console.error("Error parsing event data:", parseError, "Raw event:", event);
+        // Yield an error event to the UI
+        yield {
+          type: "error",
+          data: {
+            error: "Event parsing error",
+            message: "Failed to parse server response",
+            raw_event: event
+          }
+        } as ChatEvent;
+      }
     }
-  }catch(e){
-    console.error(e);
+  } catch (e) {
+    console.error("Chat stream error:", e);
+    // Yield an error event to inform the UI about the network/stream error
+    yield {
+      type: "error",
+      data: {
+        error: "Network error",
+        message: e instanceof Error ? e.message : "Unknown network error occurred",
+        details: e
+      }
+    } as ChatEvent;
   }
 }
 

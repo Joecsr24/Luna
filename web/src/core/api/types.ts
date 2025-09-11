@@ -76,9 +76,21 @@ export interface InterruptEvent
     }
   > {}
 
+export interface ErrorEvent {
+  type: "error";
+  data: {
+    error: string;
+    message: string;
+    // raw_event?: any; // 原始类型，存在 @typescript-eslint/no-explicit-any 警告
+    raw_event?: unknown;
+    details?: unknown;
+  };
+}
+
 export type ChatEvent =
   | MessageChunkEvent
   | ToolCallsEvent
   | ToolCallChunksEvent
   | ToolCallResultEvent
-  | InterruptEvent;
+  | InterruptEvent
+  | ErrorEvent;

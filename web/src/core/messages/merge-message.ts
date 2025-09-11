@@ -23,7 +23,8 @@ export function mergeMessage(message: Message, event: ChatEvent) {
   } else if (event.type === "interrupt") {
     mergeInterruptMessage(message, event);
   }
-  if (event.data.finish_reason) {
+  // 仅在非 error 事件时处理 finish_reason
+  if (event.type !== "error" && event.data.finish_reason) {
     message.finishReason = event.data.finish_reason;
     message.isStreaming = false;
     if (message.toolCalls) {

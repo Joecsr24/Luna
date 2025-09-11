@@ -120,14 +120,20 @@ export async function sendMessage(
   let messageId: string | undefined;
   try {
     for await (const event of stream) {
-      const { type, data } = event;
+      // const { type } = event; // 未使用，已注释保留以便回溯
+      // If it's an error event, skip merging logic
+      if (event.type === "error") {
+        toast(event.data.message);
+        continue;
+      }
+      const data = event.data;
       messageId = data.id;
       let message: Message | undefined;
-      if (type === "tool_call_result") {
-        message = findMessageByToolCallId(data.tool_call_id);
+      if (event.type === "tool_call_result") {
+        message = findMessageByToolCallId(event.data.tool_call_id);
       } else if (!existsMessage(messageId)) {
-        message = {
-          id: messageId,
+        const newMessage: Message = {
+          id: data.id,
           threadId: data.thread_id,
           agent: data.agent,
           role: data.role,
@@ -138,9 +144,10 @@ export async function sendMessage(
           isStreaming: true,
           interruptFeedback,
         };
-        appendMessage(message);
+        appendMessage(newMessage);
+        message = newMessage;
       }
-      message ??= getMessage(messageId);
+      message ??= getMessage(data.id);
       if (message) {
         message = mergeMessage(message, event);
         updateMessage(message);

@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: MIT
 
 import json
+import time
 from typing import Dict, List, Optional
 
 import aiohttp
@@ -38,13 +39,53 @@ class EnhancedTavilySearchAPIWrapper(OriginalTavilySearchAPIWrapper):
             "include_images": include_images,
             "include_image_descriptions": include_image_descriptions,
         }
-        response = requests.post(
-            # type: ignore
-            f"{TAVILY_API_URL}/search",
-            json=params,
-        )
-        response.raise_for_status()
-        return response.json()
+        ##  origion  code
+        #  response = requests.post(
+        #     # type: ignore
+        #     f"{TAVILY_API_URL}/search",
+        #     json=params,
+        # )
+        # response.raise_for_status()
+        # return response.json()
+        
+        # 增强的错误处理和重试机制
+        max_retries = 3
+        retry_delay = 1.0
+        
+        for attempt in range(max_retries):
+            try:
+                response = requests.post(
+                    f"{TAVILY_API_URL}/search",
+                    json=params,
+                    timeout=(10, 30),  # (连接超时, 读取超时)
+                    verify=False,  # 临时禁用SSL验证以解决连接问题
+                )
+                response.raise_for_status()
+                return response.json()
+            except requests.exceptions.ConnectionError as e:
+                if "Connection aborted" in str(e) or "ConnectionResetError" in str(e):
+                    if attempt < max_retries - 1:
+                        print(f"连接被重置，正在重试 ({attempt + 1}/{max_retries})...")
+                        time.sleep(retry_delay * (attempt + 1))
+                        continue
+                    else:
+                        raise Exception(f"Tavily API连接失败，已重试{max_retries}次: {e}")
+                else:
+                    raise
+            except requests.exceptions.Timeout as e:
+                if attempt < max_retries - 1:
+                    print(f"请求超时，正在重试 ({attempt + 1}/{max_retries})...")
+                    time.sleep(retry_delay * (attempt + 1))
+                    continue
+                else:
+                    raise Exception(f"Tavily API请求超时，已重试{max_retries}次: {e}")
+            except Exception as e:
+                if attempt < max_retries - 1:
+                    print(f"请求失败，正在重试 ({attempt + 1}/{max_retries}): {e}")
+                    time.sleep(retry_delay * (attempt + 1))
+                    continue
+                else:
+                    raise
 
     async def raw_results_async(
         self,

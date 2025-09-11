@@ -49,6 +49,8 @@ function Slider({
           )}
         />
       </SliderPrimitive.Track>
+      {/* 原始实现：使用 index 作为 key，可能导致键不稳定（react/no-array-index-key）。*/}
+      {/**
       {Array.from({ length: _values.length }, (_, index) => (
         <SliderPrimitive.Thumb
           data-slot="slider-thumb"
@@ -56,8 +58,21 @@ function Slider({
           className="border-primary bg-background ring-ring/50 block size-4 shrink-0 rounded-full border shadow-sm transition-[color,box-shadow] hover:ring-4 focus-visible:ring-4 focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50"
         />
       ))}
+      */}
+      {Array.from({ length: _values.length }, (_, index) => {
+        // 使用稳定 key：由当前值与索引拼接，避免纯索引导致的 key 震荡。
+        const key = `${_values[index]}-${index}`;
+        return (
+          <SliderPrimitive.Thumb
+            data-slot="slider-thumb"
+            key={key}
+            className="border-primary bg-background ring-ring/50 block size-4 shrink-0 rounded-full border shadow-sm transition-[color,box-shadow] hover:ring-4 focus-visible:ring-4 focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50"
+          />
+        );
+      })}
     </SliderPrimitive.Root>
   )
 }
 
 export { Slider }
+

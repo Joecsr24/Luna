@@ -5,7 +5,8 @@ import { MagicWandIcon } from "@radix-ui/react-icons";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowUp, Lightbulb, X } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useCallback, useMemo, useRef, useState } from "react";
+// import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
 import { Detective } from "~/components/deer-flow/icons/detective";
 import MessageInput, {
@@ -25,6 +26,21 @@ import {
 } from "~/core/store";
 import { cn } from "~/lib/utils";
 
+/**
+ * InputBox 组件
+ * 目的：提供聊天输入框，支持提示词增强、资源选择、反馈提示、以及发送/取消消息。
+ * 输入（props）：
+ * - className?: string - 外层容器样式类名
+ * - size?: "large" | "normal" - 输入框尺寸（当前内部未使用）
+ * - responding?: boolean - 是否处于回复中（影响发送/取消按钮）
+ * - feedback?: { option: Option } | null - 展示在输入框顶部的反馈提示（带过渡动画）
+ * - onSend?: (message: string, options?: { interruptFeedback?: string; resources?: Array<Resource> }) => void - 发送消息回调
+ * - onCancel?: () => void - 取消发送回调
+ * - onRemoveFeedback?: () => void - 移除反馈提示回调
+ * 输出：返回输入框的 JSX 结构，无显式返回值。
+ * 备注：
+ * - 使用 AnimatePresence 包裹的过渡子元素均已添加稳定的 key，避免 React 在列表/过渡中提示 key 警告。
+ */
 export function InputBox({
   className,
   responding,
@@ -134,8 +150,10 @@ export function InputBox({
     >
       <div className="w-full">
         <AnimatePresence>
+          {/* 为 AnimatePresence 的子元素提供稳定 key，避免 React 在过渡列表中提示 key 警告 */}
           {feedback && (
             <motion.div
+              key="feedback"
               ref={feedbackRef}
               className="bg-background border-brand absolute top-0 left-0 mt-2 ml-4 flex items-center justify-center gap-1 rounded-2xl border px-2 py-0.5"
               initial={{ opacity: 0, scale: 0 }}
@@ -155,6 +173,7 @@ export function InputBox({
           )}
           {isEnhanceAnimating && (
             <motion.div
+              key="enhance-overlay"
               className="pointer-events-none absolute inset-0 z-20"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -175,6 +194,11 @@ export function InputBox({
                   transition={{ duration: 2, repeat: Infinity }}
                 />
                 {/* Floating sparkles */}
+                {/**
+                 * 原始实现：使用数组索引作为 key，可能导致键不稳定（react/no-array-index-key）。
+                 * 现保留原始代码为注释，改用稳定 id 数组以满足 ESLint 要求。
+                 */}
+                {/**
                 {[...Array(6)].map((_, i) => (
                   <motion.div
                     key={i}
@@ -195,6 +219,38 @@ export function InputBox({
                     }}
                   />
                 ))}
+                */}
+                {(() => {
+                  // 使用稳定的 id 数组作为 key，避免使用数组索引作为 key
+                  const sparkleIds = [
+                    "sparkle-0",
+                    "sparkle-1",
+                    "sparkle-2",
+                    "sparkle-3",
+                    "sparkle-4",
+                    "sparkle-5",
+                  ];
+                  return sparkleIds.map((id, i) => (
+                    <motion.div
+                      key={id}
+                      className="absolute h-2 w-2 rounded-full bg-blue-400"
+                      style={{
+                        left: `${20 + i * 12}%`,
+                        top: `${30 + (i % 2) * 40}%`,
+                      }}
+                      animate={{
+                        y: [-10, -20, -10],
+                        opacity: [0, 1, 0],
+                        scale: [0.5, 1, 0.5],
+                      }}
+                      transition={{
+                        duration: 1.5,
+                        repeat: Infinity,
+                        delay: i * 0.2,
+                      }}
+                    />
+                  ));
+                })()}
               </div>
             </motion.div>
           )}

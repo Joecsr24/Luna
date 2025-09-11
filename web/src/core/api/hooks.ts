@@ -11,6 +11,22 @@ import { useReplay } from "../replay";
 import { fetchReplayTitle } from "./chat";
 import { resolveServiceURL } from "./resolve-service-url";
 
+/**
+ * useReplayMetadata
+ *
+ * 用途：
+ * - 在回放（replay）模式下，异步获取会话标题并同步到 document.title。
+ *
+ * 输入：
+ * - 无（从 useReplay() 获取上下文 isReplay）。
+ *
+ * 输出：
+ * - {
+ *     title: string | null; // 回放标题，拉取失败时为错误文案或 null
+ *     isLoading: React.MutableRefObject<boolean>; // 加载状态（Ref），注意：返回的是 Ref 对象而非 boolean 值
+ *     hasError: boolean; // 是否发生错误
+ *   }
+ */
 export function useReplayMetadata() {
   const { isReplay } = useReplay();
   const [title, setTitle] = useState<string | null>(null);
@@ -44,6 +60,21 @@ export function useReplayMetadata() {
   return { title, isLoading, hasError: error };
 }
 
+/**
+ * useConfig
+ *
+ * 用途：
+ * - 拉取后端服务配置（DeerFlowConfig），并在首次加载时提供 loading 状态。
+ *
+ * 输入：
+ * - 无（内部读取环境变量 env.NEXT_PUBLIC_STATIC_WEBSITE_ONLY）。
+ *
+ * 输出：
+ * - {
+ *     config: DeerFlowConfig | null; // 成功时为配置对象，失败或静态模式下为 null
+ *     loading: boolean; // 是否处于加载中
+ *   }
+ */
 export function useConfig(): {
   config: DeerFlowConfig | null;
   loading: boolean;
@@ -56,7 +87,9 @@ export function useConfig(): {
       setLoading(false);
       return;
     }
-    fetch(resolveServiceURL("./config"))
+    // 原始代码：传入以 "./" 开头的路径，可能与统一 URL 解析策略不一致
+    // fetch(resolveServiceURL("./config"))
+    fetch(resolveServiceURL("config"))
       .then((res) => res.json())
       .then((config) => {
         setConfig(config);

@@ -4,10 +4,11 @@
 import { PythonOutlined } from "@ant-design/icons";
 import { motion } from "framer-motion";
 import { LRUCache } from "lru-cache";
-import { BookOpenText, FileText, PencilRuler, Search } from "lucide-react";
+// import { BookOpenText, FileText, PencilRuler, Search } from "lucide-react"; // 原：引入 BookOpenText 未使用，注释保留
+import { FileText, PencilRuler, Search } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useTheme } from "next-themes";
-import { useMemo } from "react";
+import { useMemo, Fragment } from "react";
 import SyntaxHighlighter from "react-syntax-highlighter";
 import { docco } from "react-syntax-highlighter/dist/esm/styles/hljs";
 import { dark } from "react-syntax-highlighter/dist/esm/styles/prism";
@@ -45,9 +46,12 @@ export function ResearchActivitiesBlock({
   return (
     <>
       <ul className={cn("flex flex-col py-4", className)}>
-        {activityIds.map(
-          (activityId, i) =>
-            i !== 0 && (
+        {activityIds
+          .filter((_, i) => i !== 0)
+          // .map((activityId, i) => { // 原签名：包含未使用的 i
+          .map((activityId) => {
+            const originalIndex = activityIds.indexOf(activityId);
+            return (
               <motion.li
                 key={activityId}
                 style={{ transition: "all 0.4s ease-out" }}
@@ -58,19 +62,22 @@ export function ResearchActivitiesBlock({
                   ease: "easeOut",
                 }}
               >
-                <ActivityMessage messageId={activityId} />
-                <ActivityListItem messageId={activityId} />
-                {i !== activityIds.length - 1 && <hr className="my-8" />}
+                {/* <ActivityMessage messageId={activityId} /> */}
+                <ActivityMessage_LEGACY messageId={activityId} />
+                {/* <ActivityListItem messageId={activityId} /> */}
+                <ActivityListItem_LEGACY messageId={activityId} />
+                {originalIndex !== activityIds.length - 1 && <hr className="my-8" />}
               </motion.li>
-            ),
-        )}
+            );
+          })}
       </ul>
       {ongoing && <LoadingAnimation className="mx-4 my-12" />}
     </>
   );
 }
 
-function ActivityMessage({ messageId }: { messageId: string }) {
+// function ActivityMessage({ messageId }: { messageId: string }) {
+function ActivityMessage_LEGACY({ messageId }: { messageId: string }) {
   const message = useMessage(messageId);
   if (message?.agent && message.content) {
     if (message.agent !== "reporter" && message.agent !== "planner") {
@@ -86,7 +93,8 @@ function ActivityMessage({ messageId }: { messageId: string }) {
   return null;
 }
 
-function ActivityListItem({ messageId }: { messageId: string }) {
+// function ActivityListItem({ messageId }: { messageId: string }) {
+function ActivityListItem_LEGACY({ messageId }: { messageId: string }) {
   const message = useMessage(messageId);
   if (message) {
     if (!message.isStreaming && message.toolCalls?.length) {
@@ -109,19 +117,141 @@ function ActivityListItem({ messageId }: { messageId: string }) {
 }
 
 const __pageCache = new LRUCache<string, string>({ max: 100 });
-type SearchResult =
+// 原类型定义：缺少 snippet/title 可选字段
+// type SearchResult =
+//   | {
+//       type: "page";
+//       title: string;
+//       url: string;
+//       content: string;
+//     }
+//   | {
+//       type: "image";
+//       image_url: string;
+//       image_description: string;
+//     };
+// 新类型定义：补充可选字段，避免 TS 报错
+export type SearchResult =
   | {
       type: "page";
-      title: string;
+      title?: string;
       url: string;
-      content: string;
+      content?: string;
+      snippet?: string;
     }
   | {
       type: "image";
       image_url: string;
-      image_description: string;
+      image_description?: string;
+      title?: string;
     };
 
+/**
+ * 组件用途：渲染研究活动列表（按消息拆分）。
+ * 输入：
+ * - className?: string — 外层容器额外 class。
+ * - researchId: string — 研究活动会话 ID，用于从全局 store 获取活动消息 ID 列表。
+ * 输出：无显式返回值（ReactNode），渲染活动消息与进度动画。
+ */
+// export function ResearchActivitiesBlock({
+export function ResearchActivitiesBlock_LEGACY({
+  className,
+  researchId,
+}: {
+  className?: string;
+  researchId: string;
+}) {
+  const activityIds = useStore((state) =>
+    state.researchActivityIds.get(researchId),
+  )!;
+  const ongoing = useStore((state) => state.ongoingResearchId === researchId);
+  return (
+    <>
+      <ul className={cn("flex flex-col py-4", className)}>
+        {activityIds
+          .filter((_, i) => i !== 0)
+          // .map((activityId, i) => { // 原签名：包含未使用的 i
+          .map((activityId) => {
+            const originalIndex = activityIds.indexOf(activityId);
+            return (
+              <motion.li
+                key={activityId}
+                style={{ transition: "all 0.4s ease-out" }}
+                initial={{ opacity: 0, y: 24 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{
+                  duration: 0.4,
+                  ease: "easeOut",
+                }}
+              >
+                <ActivityMessage messageId={activityId} />
+                <ActivityListItem messageId={activityId} />
+                {originalIndex !== activityIds.length - 1 && <hr className="my-8" />}
+              </motion.li>
+            );
+          })}
+      </ul>
+      {ongoing && <LoadingAnimation className="mx-4 my-12" />}
+    </>
+  );
+}
+
+/**
+ * 组件用途：渲染非 reporter/planner 的消息 Markdown 内容。
+ * 输入：
+ * - messageId: string — 消息 ID。
+ * 输出：无（ReactNode）。
+ */
+function ActivityMessage({ messageId }: { messageId: string }) {
+  const message = useMessage(messageId);
+  if (message?.agent && message.content) {
+    if (message.agent !== "reporter" && message.agent !== "planner") {
+      return (
+        <div className="px-4 py-2">
+          <Markdown animated checkLinkCredibility>
+            {message.content}
+          </Markdown>
+        </div>
+      );
+    }
+  }
+  return null;
+}
+
+/**
+ * 组件用途：根据 toolCall 类型路由到不同的 ToolCall 展示组件。
+ * 输入：
+ * - messageId: string — 消息 ID。
+ * 输出：无（ReactNode）。
+ */
+function ActivityListItem({ messageId }: { messageId: string }) {
+  const message = useMessage(messageId);
+  if (message) {
+    if (!message.isStreaming && message.toolCalls?.length) {
+      for (const toolCall of message.toolCalls) {
+        if (toolCall.name === "web_search") {
+          return <WebSearchToolCall key={toolCall.id} toolCall={toolCall} />;
+        } else if (toolCall.name === "crawl_tool") {
+          return <CrawlToolCall key={toolCall.id} toolCall={toolCall} />;
+        } else if (toolCall.name === "python_repl_tool") {
+          return <PythonToolCall key={toolCall.id} toolCall={toolCall} />;
+        } else if (toolCall.name === "local_search_tool") {
+          return <RetrieverToolCall key={toolCall.id} toolCall={toolCall} />;
+        } else {
+          return <MCPToolCall key={toolCall.id} toolCall={toolCall} />;
+        }
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * 组件用途：渲染 Web 搜索工具的调用结果，包括页面与图片结果，以及加载骨架屏。
+ * 输入：
+ * - toolCall: ToolCallRuntime — 工具调用运行时对象，包含 args（如 query）与 result（搜索结果 JSON 字符串）。
+ * 输出：无显式返回值（ReactNode），渲染搜索结果列表或加载中的骨架屏。
+ */
 function WebSearchToolCall({ toolCall }: { toolCall: ToolCallRuntime }) {
   const t = useTranslations("chat.research");
   const searching = useMemo(() => {
@@ -137,7 +267,7 @@ function WebSearchToolCall({ toolCall }: { toolCall: ToolCallRuntime }) {
     if (Array.isArray(results)) {
       results.forEach((result) => {
         if (result.type === "page") {
-          __pageCache.set(result.url, result.title);
+          __pageCache.set(result.url, result.title ?? "");
         }
       });
     } else {
@@ -152,6 +282,11 @@ function WebSearchToolCall({ toolCall }: { toolCall: ToolCallRuntime }) {
   const imageResults = useMemo(
     () => searchResults?.filter((result) => result.type === "image"),
     [searchResults],
+  );
+  // 生成稳定的骨架屏 ID，避免使用数组索引 i 作为 key
+  const searchSkeletonIds = useMemo(
+    () => Array.from({ length: 6 }, (_, n) => `search-skeleton-${n + 1}`),
+    [],
   );
   return (
     <section className="mt-4 pl-4">
@@ -171,66 +306,97 @@ function WebSearchToolCall({ toolCall }: { toolCall: ToolCallRuntime }) {
         {pageResults && (
           <ul className="mt-2 flex flex-wrap gap-4">
             {searching &&
-              [...Array(6)].map((_, i) => (
-                <li
-                  key={`search-result-${i}`}
-                  className="flex h-40 w-40 gap-2 rounded-md text-sm"
-                >
-                  <Skeleton
-                    className="to-accent h-full w-full rounded-md bg-gradient-to-tl from-slate-400"
-                    style={{ animationDelay: `${i * 0.2}s` }}
-                  />
-                </li>
+              searchSkeletonIds.map((id) => (
+                <Fragment key={`search-skeleton-frag-${id}`}>
+                  {/* 原实现：使用 i 作为 key，保留注释 */}
+                  {/**
+                  <li
+                    key={`search-result-${i}`}
+                    className="flex h-40 w-40 gap-2 rounded-md text-sm"
+                  >
+                    <Skeleton
+                      className="to-accent h-full w-full rounded-md bg-gradient-to-tl from-slate-400"
+                      style={{ animationDelay: `${i * 0.2}s` }}
+                    />
+                  </li>
+                  */}
+                  {/* 原实现：使用随机 key，不稳定，已替换 */}
+                  {/**
+                  <li
+                    key={`search-result-skeleton-${Math.random().toString(36).slice(2, 8)}`}
+                    className="flex h-40 w-40 gap-2 rounded-md text-sm"
+                  >
+                    <Skeleton
+                      className="to-accent h-full w-full rounded-md bg-gradient-to-tl from-slate-400"
+                    />
+                  </li>
+                  */}
+                  <li
+                    key={`search-result-skeleton-${id}`}
+                    className="flex h-40 w-40 gap-2 rounded-md text-sm"
+                  >
+                    <Skeleton
+                      className="to-accent h-full w-full rounded-md bg-gradient-to-tl from-slate-400"
+                    />
+                  </li>
+                </Fragment>
               ))}
             {pageResults
               .filter((result) => result.type === "page")
-              .map((searchResult, i) => (
-                <motion.li
-                  key={`search-result-${i}`}
-                  className="text-muted-foreground bg-accent flex max-w-40 gap-2 rounded-md px-2 py-1 text-sm"
-                  initial={{ opacity: 0, y: 10, scale: 0.66 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  transition={{
-                    duration: 0.2,
-                    delay: i * 0.1,
-                    ease: "easeOut",
-                  }}
-                >
-                  <FavIcon
-                    className="mt-1"
-                    url={searchResult.url}
-                    title={searchResult.title}
-                  />
-                  <a href={searchResult.url} target="_blank">
-                    {searchResult.title}
+              .map((searchResult) => (
+                <Fragment key={`page-result-frag-${searchResult.url}`}>
+                  {/* 改为基于 URL 的稳定 key */}
+                  <li key={`page-result-${searchResult.url}`} className="flex items-start gap-4">
+                    <div className="min-w-0 flex-1">
+                      <h4 className="text-sm font-medium text-blue-600 hover:underline">
+                        <a href={searchResult.url} target="_blank" rel="noopener noreferrer">
+                          {searchResult.title ?? __pageCache.get(searchResult.url) ?? searchResult.url}
+                        </a>
+                      </h4>
+                      <p className="text-sm text-muted-foreground line-clamp-2">
+                        {searchResult.snippet ?? searchResult.content ?? ""}
+                      </p>
+                      <div className="mt-1 text-xs text-muted-foreground">
+                        {new URL(searchResult.url).hostname}
+                      </div>
+                    </div>
+                  </li>
+                  <a
+                    key={`page-${searchResult.url}`}
+                    href={searchResult.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-sm text-blue-600 hover:underline"
+                  >
+                    {searchResult.title ?? __pageCache.get(searchResult.url) ?? searchResult.url}
                   </a>
-                </motion.li>
+                </Fragment>
               ))}
-            {imageResults.map((searchResult, i) => (
-              <motion.li
-                key={`search-result-${i}`}
-                initial={{ opacity: 0, y: 10, scale: 0.66 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                transition={{
-                  duration: 0.2,
-                  delay: i * 0.1,
-                  ease: "easeOut",
-                }}
-              >
+            {imageResults.map((searchResult) => (
+              <Fragment key={`image-result-frag-${searchResult.image_url}`}>
+                {/* 改为基于图片 URL 的稳定 key */}
+                <li key={`image-result-${searchResult.image_url}`} className="flex items-start gap-4">
+                  <div className="min-w-0 flex-1">
+                    <h4 className="text-sm font-medium text-blue-600 hover:underline">
+                      <a href={searchResult.image_url} target="_blank" rel="noopener noreferrer">
+                        {searchResult.title ?? searchResult.image_description ?? new URL(searchResult.image_url).hostname}
+                      </a>
+                    </h4>
+                    <div className="mt-1 text-xs text-muted-foreground">
+                      {new URL(searchResult.image_url).hostname}
+                    </div>
+                  </div>
+                </li>
                 <a
-                  className="flex flex-col gap-2 overflow-hidden rounded-md opacity-75 transition-opacity duration-300 hover:opacity-100"
+                  key={`image-${searchResult.image_url}`}
                   href={searchResult.image_url}
                   target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-sm text-blue-600 hover:underline"
                 >
-                  <Image
-                    src={searchResult.image_url}
-                    alt={searchResult.image_description}
-                    className="bg-accent h-40 w-40 max-w-full rounded-md bg-cover bg-center bg-no-repeat"
-                    imageClassName="hover:scale-110"
-                    imageTransition
-                  />
+                  {searchResult.title ?? searchResult.image_description ?? new URL(searchResult.image_url).hostname}
                 </a>
-              </motion.li>
+              </Fragment>
             ))}
           </ul>
         )}
@@ -239,48 +405,12 @@ function WebSearchToolCall({ toolCall }: { toolCall: ToolCallRuntime }) {
   );
 }
 
-function CrawlToolCall({ toolCall }: { toolCall: ToolCallRuntime }) {
-  const t = useTranslations("chat.research");
-  const url = useMemo(
-    () => (toolCall.args as { url: string }).url,
-    [toolCall.args],
-  );
-  const title = useMemo(() => __pageCache.get(url), [url]);
-  return (
-    <section className="mt-4 pl-4">
-      <div>
-        <RainbowText
-          className="flex items-center text-base font-medium italic"
-          animated={toolCall.result === undefined}
-        >
-          <BookOpenText size={16} className={"mr-2"} />
-          <span>{t("reading")}</span>
-        </RainbowText>
-      </div>
-      <ul className="mt-2 flex flex-wrap gap-4">
-        <motion.li
-          className="text-muted-foreground bg-accent flex h-40 w-40 gap-2 rounded-md px-2 py-1 text-sm"
-          initial={{ opacity: 0, y: 10, scale: 0.66 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={{
-            duration: 0.2,
-            ease: "easeOut",
-          }}
-        >
-          <FavIcon className="mt-1" url={url} title={title} />
-          <a
-            className="h-full flex-grow overflow-hidden text-ellipsis whitespace-nowrap"
-            href={url}
-            target="_blank"
-          >
-            {title ?? url}
-          </a>
-        </motion.li>
-      </ul>
-    </section>
-  );
-}
-
+/**
+ * 组件用途：渲染检索（Retriever）工具的调用结果，展示检索到的文档骨架与文档列表。
+ * 输入：
+ * - toolCall: ToolCallRuntime — 工具调用运行时对象，包含 args（如 keywords）与 result（文档数组 JSON 字符串）。
+ * 输出：无显式返回值（ReactNode），渲染检索结果或加载中的骨架屏。
+ */
 function RetrieverToolCall({ toolCall }: { toolCall: ToolCallRuntime }) {
   const t = useTranslations("chat.research");
   const searching = useMemo(() => {
@@ -291,6 +421,11 @@ function RetrieverToolCall({ toolCall }: { toolCall: ToolCallRuntime }) {
   >(() => {
     return toolCall.result ? parseJSON(toolCall.result, []) : [];
   }, [toolCall.result]);
+  // 生成稳定的骨架屏 ID，避免使用数组索引 i 作为 key
+  const retrievalSkeletonIds = useMemo(
+    () => Array.from({ length: 2 }, (_, n) => `retrieval-skeleton-${n + 1}`),
+    [],
+  );
   return (
     <section className="mt-4 pl-4">
       <div className="font-medium italic">
@@ -306,35 +441,137 @@ function RetrieverToolCall({ toolCall }: { toolCall: ToolCallRuntime }) {
         {documents && (
           <ul className="mt-2 flex flex-wrap gap-4">
             {searching &&
-              [...Array(2)].map((_, i) => (
-                <li
-                  key={`search-result-${i}`}
-                  className="flex h-40 w-40 gap-2 rounded-md text-sm"
-                >
-                  <Skeleton
-                    className="to-accent h-full w-full rounded-md bg-gradient-to-tl from-slate-400"
-                    style={{ animationDelay: `${i * 0.2}s` }}
-                  />
-                </li>
+              retrievalSkeletonIds.map((id, idx) => (
+                <Fragment key={`retrieval-skeleton-frag-${id}`}>
+                  {/* 原实现：使用 i 作为 key，保留注释 */}
+                  {/**
+                  <li
+                    key={`search-result-${i}`}
+                    className="flex h-40 w-40 gap-2 rounded-md text-sm"
+                  >
+                    <Skeleton
+                      className="to-accent h-full w-full rounded-md bg-gradient-to-tl from-slate-400"
+                      style={{ animationDelay: `${i * 0.2}s` }}
+                    />
+                  </li>
+                  */}
+                  <li
+                    key={`retrieval-skeleton-${id}`}
+                    className="flex h-40 w-40 gap-2 rounded-md text-sm"
+                  >
+                    <Skeleton
+                      className="to-accent h-full w-full rounded-md bg-gradient-to-tl from-slate-400"
+                      style={{ animationDelay: `${idx * 0.2}s` }}
+                    />
+                  </li>
+                </Fragment>
               ))}
             {documents.map((doc, i) => (
-              <motion.li
-                key={`search-result-${i}`}
-                className="text-muted-foreground bg-accent flex max-w-40 gap-2 rounded-md px-2 py-1 text-sm"
-                initial={{ opacity: 0, y: 10, scale: 0.66 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                transition={{
-                  duration: 0.2,
-                  delay: i * 0.1,
-                  ease: "easeOut",
-                }}
-              >
-                <FileText size={32} />
-                {doc.title}
-              </motion.li>
+              <Fragment key={`doc-result-frag-${doc.id ?? doc.title ?? i}`}>
+                {/* 原实现：使用 i 作为 key，保留注释 */}
+                {/**
+                <motion.li
+                  key={`search-result-${i}`}
+                  className="text-muted-foreground bg-accent flex max-w-40 gap-2 rounded-md px-2 py-1 text-sm"
+                  initial={{ opacity: 0, y: 10, scale: 0.66 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  transition={{
+                    duration: 0.2,
+                    delay: i * 0.1,
+                    ease: "easeOut",
+                  }}
+                >
+                  <FileText size={32} />
+                  {doc.title}
+                </motion.li>
+                */}
+                <motion.li
+                  key={`doc-${doc.id ?? doc.title ?? i}`}
+                  className="text-muted-foreground bg-accent flex max-w-40 gap-2 rounded-md px-2 py-1 text-sm"
+                  initial={{ opacity: 0, y: 10, scale: 0.66 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  transition={{
+                    duration: 0.2,
+                    delay: i * 0.1,
+                    ease: "easeOut",
+                  }}
+                >
+                  <FileText size={32} />
+                  {doc.title}
+                </motion.li>
+              </Fragment>
             ))}
           </ul>
         )}
+      </div>
+    </section>
+  );
+}
+
+/**
+ * 组件用途：渲染网页抓取（Crawl）工具调用结果。展示抓取页面的标题、图标、预览摘要与主图。
+ * 输入：
+ * - toolCall: ToolCallRuntime — 工具调用运行时对象，args 可能包含 { url }，result 为抓取结果 JSON 字符串。
+ * 输出：无显式返回值（ReactNode），渲染抓取卡片或骨架屏。
+ */
+function CrawlToolCall({ toolCall }: { toolCall: ToolCallRuntime }) {
+  const t = useTranslations("chat.research");
+  const searching = useMemo(() => toolCall.result === undefined, [toolCall.result]);
+  const data = useMemo(() => {
+    type CrawlResult = {
+      url: string;
+      title?: string;
+      content?: string;
+      image?: string;
+      favicon?: string;
+    };
+    return toolCall.result ? (parseJSON<CrawlResult | null>(toolCall.result, null)) : null;
+  }, [toolCall.result]);
+  const url = (toolCall.args as { url?: string }).url ?? data?.url;
+  const title = data?.title ?? (url ? __pageCache.get(url) : undefined);
+  const hostname = useMemo(() => (url ? new URL(url).hostname : undefined), [url]);
+  return (
+    <section className="mt-4 pl-4">
+      <div className="font-medium italic">
+        <RainbowText className="flex items-center" animated={searching}>
+          <Search size={16} className={"mr-2"} />
+          <span>{t("crawlingPage") ?? "Crawling"}&nbsp;</span>
+          <span className="max-w-[500px] overflow-hidden text-ellipsis whitespace-nowrap">
+            {url ?? ""}
+          </span>
+        </RainbowText>
+      </div>
+      <div className="pr-4">
+        <div className="bg-accent flex max-w-[600px] items-start gap-4 rounded-md p-3 text-sm">
+          {searching ? (
+            <Skeleton className="h-12 w-12 rounded" />
+          ) : (
+            <div className="h-12 w-12">
+              {/* 使用 FavIcon 展示站点图标 */}
+              {url && <FavIcon url={url} className="h-12 w-12" />}
+            </div>
+          )}
+          <div className="min-w-0 flex-1">
+            <h4 className="text-sm font-medium">
+              {url ? (
+                <a href={url} target="_blank" rel="noopener noreferrer" className="hover:underline">
+                  {title ?? hostname ?? url}
+                </a>
+              ) : (
+                <span>{title ?? "(untitled)"}</span>
+              )}
+            </h4>
+            <div className="mt-1 text-xs text-muted-foreground">{hostname}</div>
+            <p className="mt-2 line-clamp-3 whitespace-pre-wrap text-xs text-muted-foreground">
+              {searching ? "" : data?.content?.slice(0, 240) ?? ""}
+            </p>
+          </div>
+          {!searching && data?.image && (
+            <div className="ml-2 h-16 w-16 overflow-hidden rounded">
+              <Image src={data.image} alt={title ?? hostname ?? "image"} className="h-full w-full object-cover" />
+            </div>
+          )}
+        </div>
       </div>
     </section>
   );

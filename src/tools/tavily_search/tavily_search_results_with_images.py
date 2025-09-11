@@ -17,6 +17,9 @@ from pydantic import Field
 from src.tools.tavily_search.tavily_search_api_wrapper import (
     EnhancedTavilySearchAPIWrapper,
 )
+# from src.tools.tavily_search.enhanced_tavily_wrapper import (
+#     RobustTavilySearchAPIWrapper,
+# )
 
 logger = logging.getLogger(__name__)
 
@@ -106,7 +109,10 @@ class TavilySearchWithImages(TavilySearchResults):  # type: ignore[override, ove
 
     api_wrapper: EnhancedTavilySearchAPIWrapper = Field(
         default_factory=EnhancedTavilySearchAPIWrapper
-    )  # type: ignore[arg-type]
+    )
+    # api_wrapper: RobustTavilySearchAPIWrapper = Field(
+    #     default_factory=RobustTavilySearchAPIWrapper
+    # )  # type: ignore[arg-type]
 
     def _run(
         self,

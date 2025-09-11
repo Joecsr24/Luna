@@ -20,7 +20,7 @@ GOTO END
 echo Starting DeerFlow in [DEVELOPMENT] mode...
 start uv run server.py --reload
 cd web
-start pnpm dev
+start pnpm dev --hostname 127.0.0.1 --port 8080
 REM Wait for user to close
 pause
 

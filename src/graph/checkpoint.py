@@ -6,8 +6,8 @@ import logging
 import uuid
 from datetime import datetime
 from typing import List, Optional, Tuple
-import psycopg
-from psycopg.rows import dict_row
+# import psycopg
+# from psycopg.rows import dict_row
 from pymongo import MongoClient
 from langgraph.store.memory import InMemoryStore
 from src.config.configuration import get_bool_env, get_str_env
@@ -79,11 +79,16 @@ class ChatStreamManager:
 
     def _init_postgresql(self) -> None:
         """Initialize PostgreSQL connection and create table if needed."""
-
         try:
+            import psycopg
+            from psycopg.rows import dict_row
+            
             self.postgres_conn = psycopg.connect(self.db_uri, row_factory=dict_row)
             self.logger.info("Successfully connected to PostgreSQL")
             self._create_chat_streams_table()
+        except ImportError as e:
+            self.logger.error(f"PostgreSQL dependencies not available: {e}")
+            self.postgres_conn = None
         except Exception as e:
             self.logger.error(f"Failed to connect to PostgreSQL: {e}")
 

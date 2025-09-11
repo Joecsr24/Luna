@@ -132,7 +132,7 @@ uv run main.py
 ./bootstrap.sh -d
 
 # 在Windows上
-bootstrap.bat -d
+./bootstrap.bat -d
 ```
 
 打开浏览器并访问[`http://localhost:3000`](http://localhost:3000)探索 Web UI。

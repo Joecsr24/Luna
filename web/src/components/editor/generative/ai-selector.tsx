@@ -26,6 +26,18 @@ interface AISelectorProps {
   onOpenChange: (open: boolean) => void;
 }
 
+/**
+ * useProseCompletion 钩子
+ *
+ * 用途：对接后端 prose/generate 流式接口，获取 AI 生成的 Markdown 文本。
+ * 输入：
+ * - complete(prompt: string, options?: { body?: Record<string, any> }): 触发生成；options.body 会透传到请求体
+ * 输出：
+ * - completion: 当前累计的流式文本
+ * - isLoading: 是否在请求中
+ * - error: 请求错误对象
+ * - reset(): 重置状态
+ */
 function useProseCompletion() {
   const [completion, setCompletion] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -38,7 +50,10 @@ function useProseCompletion() {
 
       try {
         const response = await fetchStream(
-          resolveServiceURL("/api/prose/generate"),
+          // 原始写法（可能导致基准路径被重置为根域名）
+          // resolveServiceURL("/api/prose/generate"),
+          // 修正：传入相对路径以与 BASE_URL=.../api/ 正确拼接
+          resolveServiceURL("prose/generate"),
           {
             method: "POST",
             headers: {
@@ -87,6 +102,15 @@ function useProseCompletion() {
   };
 }
 
+/**
+ * AISelector 组件
+ *
+ * 用途：在富文本编辑器中触发 AI 生成/改写能力，展示流式生成结果与交互按钮。
+ * 输入：
+ * - onOpenChange(open: boolean): 控制选择面板开关的回调
+ * 输出：
+ * - 渲染命令面板与生成结果；内部通过 useProseCompletion 管理请求状态
+ */
 export function AISelector({ onOpenChange }: AISelectorProps) {
   const { editor } = useEditor();
   const [inputValue, setInputValue] = useState("");

@@ -11,6 +11,18 @@ export interface ResourceMentionsProps {
   command: (item: { id: string; label: string }) => void;
 }
 
+/**
+ * ResourceMentions 资源提及建议列表组件
+ *
+ * 用途：在输入框中触发 @ 资源搜索时，展示候选资源列表并支持键盘选择与点击选择。
+ * 输入：
+ * - props.items: 资源列表，包含 uri 与 title
+ * - props.command: 选择某一资源时的回调，形如 { id: uri, label: title }
+ * 输出：
+ * - 渲染一个带键盘导航能力的候选列表；通过 forwardRef 暴露 onKeyDown 供上层处理按键事件
+ * 备注：
+ * - 列表项的 React key 使用资源的 uri 保证稳定性，避免因索引 key 产生的过渡/重排问题
+ */
 export const ResourceMentions = forwardRef<
   { onKeyDown: (args: { event: KeyboardEvent }) => boolean },
   ResourceMentionsProps
@@ -73,7 +85,8 @@ export const ResourceMentions = forwardRef<
               selectedIndex === index &&
                 "bg-secondary text-secondary-foreground",
             )}
-            key={index}
+            // 使用资源 URI 作为稳定 key，避免使用索引引发的潜在问题
+            key={item.uri || `resource-${index}`}
             onClick={() => selectItem(index)}
           >
             {item.title}

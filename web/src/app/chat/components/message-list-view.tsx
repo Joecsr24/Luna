@@ -500,36 +500,77 @@ function PlanCard({
                 </Markdown>
                 {plan.steps && (
                   <ul className="my-2 flex list-decimal flex-col gap-4 border-l-[2px] pl-8">
-                    {plan.steps.map((step, i) => (
-                      <li key={`step-${i}`} style={{ wordBreak: 'break-all', whiteSpace: 'normal' }}>
-                        <div className="flex items-start gap-2">
-                          <div className="flex-1">
-                            <h3 className="mb flex items-center gap-2 text-lg font-medium">
-                              <Markdown animated={message.isStreaming}>
-                                {step.title}
-                              </Markdown>
+                    {plan.steps.map((step) => (
+                      // 原：使用简写 Fragment <>...</>，会导致缺少 key 的错误
+                      // <>
+                      <React.Fragment key={`step-frag-${(step.title ?? step.description ?? JSON.stringify(step)).slice(0, 64)}`}>
+                        {/** 原实现：使用 i 作为 key，可能导致键不稳定（react/no-array-index-key）。保留为注释。 */}
+                        {/**
+                        <li key={`step-${i}`} style={{ wordBreak: 'break-all', whiteSpace: 'normal' }}>
+                          <div className="flex items-start gap-2">
+                            <div className="flex-1">
+                              <h3 className="mb flex items-center gap-2 text-lg font-medium">
+                                <Markdown animated={message.isStreaming}>
+                                  {step.title}
+                                </Markdown>
+                                {step.tools && step.tools.length > 0 && (
+                                  <Tooltip
+                                    title={`Uses ${step.tools.length} MCP tool${step.tools.length > 1 ? "s" : ""}`}
+                                  >
+                                    <div className="flex items-center gap-1 rounded-full bg-blue-100 px-2 py-1 text-xs text-blue-800">
+                                      <Wrench size={12} />
+                                      <span>{step.tools.length}</span>
+                                    </div>
+                                  </Tooltip>
+                                )}
+                              </h3>
+                              <div className="text-muted-foreground text-sm" style={{ wordBreak: 'break-all', whiteSpace: 'normal' }}>
+                                <Markdown animated={message.isStreaming}>
+                                  {step.description}
+                                </Markdown>
+                              </div>
                               {step.tools && step.tools.length > 0 && (
-                                <Tooltip
-                                  title={`Uses ${step.tools.length} MCP tool${step.tools.length > 1 ? "s" : ""}`}
-                                >
-                                  <div className="flex items-center gap-1 rounded-full bg-blue-100 px-2 py-1 text-xs text-blue-800">
-                                    <Wrench size={12} />
-                                    <span>{step.tools.length}</span>
-                                  </div>
-                                </Tooltip>
+                                <ToolsDisplay tools={step.tools} />
                               )}
-                            </h3>
-                            <div className="text-muted-foreground text-sm" style={{ wordBreak: 'break-all', whiteSpace: 'normal' }}>
-                              <Markdown animated={message.isStreaming}>
-                                {step.description}
-                              </Markdown>
                             </div>
-                            {step.tools && step.tools.length > 0 && (
-                              <ToolsDisplay tools={step.tools} />
-                            )}
                           </div>
-                        </div>
-                      </li>
+                        </li>
+                        */}
+                        {/* 改用内容派生的稳定 key，优先使用 title，否则回退 description，再否则回退 JSON 片段 */}
+                        <li
+                          key={`step-${(step.title ?? step.description ?? JSON.stringify(step)).slice(0, 64)}`}
+                          style={{ wordBreak: 'break-all', whiteSpace: 'normal' }}
+                        >
+                          <div className="flex items-start gap-2">
+                            <div className="flex-1">
+                              <h3 className="mb flex items-center gap-2 text-lg font-medium">
+                                <Markdown animated={message.isStreaming}>
+                                  {step.title}
+                                </Markdown>
+                                {step.tools && step.tools.length > 0 && (
+                                  <Tooltip
+                                    title={`Uses ${step.tools.length} MCP tool${step.tools.length > 1 ? "s" : ""}`}
+                                  >
+                                    <div className="flex items-center gap-1 rounded-full bg-blue-100 px-2 py-1 text-xs text-blue-800">
+                                      <Wrench size={12} />
+                                      <span>{step.tools.length}</span>
+                                    </div>
+                                  </Tooltip>
+                                )}
+                              </h3>
+                              <div className="text-muted-foreground text-sm" style={{ wordBreak: 'break-all', whiteSpace: 'normal' }}>
+                                <Markdown animated={message.isStreaming}>
+                                  {step.description}
+                                </Markdown>
+                              </div>
+                              {step.tools && step.tools.length > 0 && (
+                                <ToolsDisplay tools={step.tools} />
+                              )}
+                            </div>
+                          </div>
+                        </li>
+                      </React.Fragment>
+                      // </>
                     ))}
                   </ul>
                 )}
@@ -580,8 +621,27 @@ function PodcastCard({
   className?: string;
   message: Message;
 }) {
-  const data = useMemo(() => {
-    return JSON.parse(message.content ?? "");
+  /**
+   * PodcastCard 组件
+   * 输入：
+   *  - className?: 可选的样式类名
+   *  - message: Message 对象，约定 content 为包含 { title: string, audioUrl: string, error?: any } 的 JSON 字符串
+   * 输出：
+   *  - 渲染一个音频播放卡片，展示播客标题并提供播放/下载功能
+   * 目的：
+   *  - 展示由后端生成的播客资源；在内容仍在流式生成或内容格式异常时提供容错与友好提示
+   */
+  // 原实现：直接使用 JSON.parse，遇到非严格 JSON（如 Markdown 包裹、伪 JSON）会抛出异常
+  // return JSON.parse(message.content ?? "");
+  // 新实现：使用 parseJSON（best-effort-json-parser），在解析失败时回退为空对象，避免崩溃
+  // return parseJSON<Record<string, any>>(message.content ?? "", {});
+  interface PodcastData {
+    title?: string;
+    audioUrl?: string;
+    error?: unknown;
+  }
+  const data = useMemo<PodcastData>(() => {
+    return parseJSON<PodcastData>(message.content ?? "", {} as PodcastData);
   }, [message.content]);
   const title = useMemo<string | undefined>(() => data?.title, [data]);
   const audioUrl = useMemo<string | undefined>(() => data?.audioUrl, [data]);
@@ -651,11 +711,32 @@ function PodcastCard({
 }
 
 function ToolsDisplay({ tools }: { tools: string[] }) {
+  /**
+   * ToolsDisplay 组件
+   * 输入：
+   *  - tools: 工具名称列表
+   * 输出：
+   *  - 渲染工具标签列表
+   * 目的：
+   *  - 展示当前步骤使用到的工具；使用稳定的 key（tool 名称）避免 React 列表渲染抖动
+   */
   return (
     <div className="mt-2 flex flex-wrap gap-1">
+      {/** 原实现：key 使用 `${tool}-${index}`，包含 index，可能触发 react/no-array-index-key。保留为注释。 */}
+      {/**
       {tools.map((tool, index) => (
         <span
-          key={index}
+          key={`${tool}-${index}`}
+          className="rounded-md bg-muted px-2 py-1 text-xs font-mono text-muted-foreground"
+        >
+          {tool}
+        </span>
+      ))}
+      */}
+      {tools.map((tool) => (
+        // 使用工具名作为稳定 key；一般 MCP 工具名具唯一性，如存在重复也不会出现 index key
+        <span
+          key={tool}
           className="rounded-md bg-muted px-2 py-1 text-xs font-mono text-muted-foreground"
         >
           {tool}
@@ -664,3 +745,4 @@ function ToolsDisplay({ tools }: { tools: string[] }) {
     </div>
   );
 }
+

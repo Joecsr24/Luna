@@ -3,6 +3,7 @@
 
 import { FlatCompat } from "@eslint/eslintrc";
 import tseslint from "typescript-eslint";
+import reactPlugin from "eslint-plugin-react";
 
 const compat = new FlatCompat({
   baseDirectory: import.meta.dirname,
@@ -15,6 +16,9 @@ export default tseslint.config(
   ...compat.extends("next/core-web-vitals"),
   {
     files: ["**/*.ts", "**/*.tsx"],
+    plugins: {
+      react: reactPlugin,
+    },
     extends: [
       ...tseslint.configs.recommended,
       ...tseslint.configs.recommendedTypeChecked,
@@ -58,35 +62,29 @@ export default tseslint.config(
             "object",
           ],
           pathGroups: [
-            {
-              pattern: "~/**",
-              group: "internal",
-            },
-            {
-              pattern: "./**.css",
-              group: "object",
-            },
-            {
-              pattern: "**.md",
-              group: "object",
-            },
+            { pattern: "~/**", group: "internal" },
+            { pattern: "./**.css", group: "object" },
+            { pattern: "**.md", group: "object" },
           ],
           "newlines-between": "always",
-          alphabetize: {
-            order: "asc",
-            caseInsensitive: true,
-          },
+          alphabetize: { order: "asc", caseInsensitive: true },
         },
       ],
-    },
-  },
-  {
-    linterOptions: {
-      reportUnusedDisableDirectives: true,
+      // 新增：React key 相关规则
+      "react/jsx-key": ["error", { checkFragmentShorthand: true }],
+      "react/no-array-index-key": "warn",
     },
     languageOptions: {
       parserOptions: {
         projectService: true,
+      },
+    },
+    linterOptions: {
+      reportUnusedDisableDirectives: true,
+    },
+    settings: {
+      react: {
+        version: "detect",
       },
     },
   },
