@@ -477,6 +477,57 @@ async def _setup_and_execute_agent_step(
         return await _execute_agent_step(state, agent, agent_type)
 
 
+
+
+
+
+          
+# ## `researcher_node` 函数详细解析
+
+# ### 函数签名分解
+# ```python
+# async def researcher_node(
+#     state: State, config: RunnableConfig
+# ) -> Command[Literal["research_team"]]:
+# ```
+
+# ### 各部分含义详解
+# #### 1. `async def researcher_node`
+# - **`async`**: 异步函数关键字，表示这是一个协程函数
+# - **`researcher_node`**: 函数名，表示这是研究员节点
+# #### 2. 参数部分
+# - **`state: State`**: 
+#   - 类型注解，表示参数 `state` 的类型是 `State`
+#   - `State` 继承自 `MessagesState`，包含系统运行时的状态信息
+#   - 包含字段：`locale`、`research_topic`、`observations`、`resources`、`plan_iterations` 等
+# - **`config: RunnableConfig`**: 
+#   - 来自 `langchain_core.runnables` 的配置对象
+#   - 包含运行时配置信息，如模型参数、环境设置等
+# #### 3. 返回类型注解 `-> Command[Literal["research_team"]]`
+# **`Command`**:
+# - 来自 `langgraph.types` 模块
+# - 这是 LangGraph 框架中的核心类型，用于控制图中节点间的流转
+# - 表示一个命令对象，指示下一步应该执行哪个节点或操作
+# **`Literal["research_team"]`**:
+# - `Literal` 是 Python 类型提示中的字面量类型
+# - `Literal["research_team"]` 表示只能是字符串 `"research_team"`
+# - 这意味着该函数只能返回指向 `"research_team"` 节点的命令
+
+# ### 函数功能
+# 这个函数是 LangGraph 工作流中的一个节点，具体作用：
+# 1. **研究功能**: 执行研究任务，使用多种工具进行信息收集
+# 2. **工具配置**: 
+#    - 网络搜索工具 (`get_web_search_tool`)
+#    - 网页爬取工具 (`crawl_tool`) 
+#    - 检索工具 (`retriever_tool`) - 如果有可用资源的话
+# 3. **流程控制**: 返回 `Command` 对象，指示工作流继续到 `research_team` 节点
+# ### 在工作流中的作用
+# 这种设计模式是 LangGraph 的典型用法：
+# - 每个节点函数处理特定的业务逻辑
+# - 通过返回 `Command` 对象来控制工作流的下一步走向
+# - 类型安全的节点路由，确保只能跳转到预定义的节点
+    
+
 async def researcher_node(
     state: State, config: RunnableConfig
 ) -> Command[Literal["research_team"]]:
@@ -494,6 +545,8 @@ async def researcher_node(
         "researcher",
         tools,
     )
+
+
 
 
 async def coder_node(

@@ -35,7 +35,13 @@ RUN \
 
 ##### RUNNER
 
-FROM gcr.io/distroless/nodejs20-debian12 AS runner
+# 说明: 原始运行时基镜像使用 gcr.io/distroless/nodejs20-debian12，部分中国大陆环境无法访问 gcr.io，导致构建阶段拉取镜像超时（i/o timeout）。
+# 目的: 提高在受限网络环境下的可构建性，避免 gcr.io 超时。
+# 变更: 将 runner 基镜像改为 Docker Hub 可用的 node:20-alpine；保留原始行作为注释，以便需要时恢复。
+# 原始代码：
+# FROM gcr.io/distroless/nodejs20-debian12 AS runner
+# 新基镜像：
+FROM node:20-alpine AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production

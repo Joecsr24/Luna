@@ -396,21 +396,98 @@ def _create_event_stream_message(
 
 
 def _create_interrupt_event(thread_id, event_data):
-    """Create interrupt event."""
-    return _make_event(
-        "interrupt",
-        {
-            "thread_id": thread_id,
-            "id": event_data["__interrupt__"][0].ns[0],
-            "role": "assistant",
-            "content": event_data["__interrupt__"][0].value,
-            "finish_reason": "interrupt",
-            "options": [
-                {"text": "Edit plan", "value": "edit_plan"},
-                {"text": "Start research", "value": "accepted"},
-            ],
-        },
-    )
+    """Create interrupt event.
+
+    Args:
+        thread_id (str): 会话线程 ID，用于在事件流中标识当前对话线程。
+        event_data (dict): 来自 graph astream 的事件数据，可能包含 "__interrupt__" 键，其值通常为包含中断对象的列表。
+
+    Returns:
+        dict: 规范化后的 SSE 事件字典（由 _make_event 封装），事件类型为 "interrupt"。
+
+    说明:
+        线上报错为 `'Interrupt' object has no attribute 'ns'`，说明中断对象在不同版本/实现下字段可能不同。
+        这里对 id 与 content 提取逻辑进行了兼容性处理：优先读取 `.ns`，
+        若无则尝试 `.id/.identifier/.name/.key`，再退化到字典键，最终回退为随机 uuid。
+    """
+    # 原始实现（因线上报错已不再安全，保留为注释以便回溯）：
+    # return _make_event(
+    #     "interrupt",
+    #     {
+    #         "thread_id": thread_id,
+    #         "id": event_data["__interrupt__"][0].ns[0],
+    #         "role": "assistant",
+    #         "content": event_data["__interrupt__"][0].value,
+    #         "finish_reason": "interrupt",
+    #         "options": [
+    #             {"text": "Edit plan", "value": "edit_plan"},
+    #             {"text": "Start research", "value": "accepted"},
+    #         ],
+    #     },
+    # )
+
+    # 兼容性提取 "__interrupt__" 列表与首个中断对象
+    try:
+        interrupts = event_data.get("__interrupt__", []) if isinstance(event_data, dict) else []
+    except Exception:
+        interrupts = []
+    interrupt_obj = interrupts[0] if interrupts else None
+
+    # 提取中断 ID，尽可能兼容不同字段/形态
+    interrupt_id = None
+    if interrupt_obj is not None:
+        # 1) 尝试属性 ns（兼容旧实现/单测）
+        ns_attr = getattr(interrupt_obj, "ns", None)
+        if ns_attr:
+            try:
+                if isinstance(ns_attr, (list, tuple)) and len(ns_attr) > 0:
+                    interrupt_id = str(ns_attr[0])
+                else:
+                    interrupt_id = str(ns_attr)
+            except Exception:
+                interrupt_id = str(ns_attr)
+        # 2) 常见替代属性
+        if not interrupt_id:
+            for attr_name in ("id", "identifier", "name", "key"):
+                val = getattr(interrupt_obj, attr_name, None)
+                if val:
+                    interrupt_id = str(val)
+                    break
+        # 3) 若对象为 dict，尝试常见键
+        if not interrupt_id and isinstance(interrupt_obj, dict):
+            for key in ("ns", "id", "identifier", "name", "key"):
+                if key in interrupt_obj and interrupt_obj[key] is not None:
+                    val = interrupt_obj[key]
+                    if key == "ns" and isinstance(val, (list, tuple)) and len(val) > 0:
+                        interrupt_id = str(val[0])
+                    else:
+                        interrupt_id = str(val)
+                    break
+    # 4) 兜底：随机 uuid，保证事件可继续流转
+    if not interrupt_id:
+        interrupt_id = f"interrupt--{uuid4().hex}"
+
+    # 提取内容（content）
+    content_val = None
+    if interrupt_obj is not None:
+        content_val = getattr(interrupt_obj, "value", None)
+        if content_val is None and isinstance(interrupt_obj, dict):
+            content_val = interrupt_obj.get("value")
+    if content_val is None:
+        content_val = ""
+
+    payload = {
+        "thread_id": thread_id,
+        "id": interrupt_id,
+        "role": "assistant",
+        "content": content_val,
+        "finish_reason": "interrupt",
+        "options": [
+            {"text": "Edit plan", "value": "edit_plan"},
+            {"text": "Start research", "value": "accepted"},
+        ],
+    }
+    return _make_event("interrupt", payload)
 
 
 def _process_initial_messages(message, thread_id):
